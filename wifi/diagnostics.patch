@@ -1,0 +1,189 @@
+diff --git a/AirportItlwm/AirportItlwmV2.cpp b/AirportItlwm/AirportItlwmV2.cpp
+--- a/AirportItlwm/AirportItlwmV2.cpp
++++ b/AirportItlwm/AirportItlwmV2.cpp
+@@ -298,4 +298,7 @@
+         return false;
+     }
++    setProperty("Wow9560Build",
++        "diagnostics"
++    );
+     if (initPCIPowerManagment(pciNub) == false) {
+         super::stop(pciNub);
+@@ -1130,4 +1133,5 @@
+         bool isRunning = (fHalService->get80211Controller()->ic_ac.ac_if.if_flags & IFF_RUNNING) != 0;
+         if (pd->power_state[0] == 0) {
++            IOLog("Wow9560: WCL radio off before disable, running=%u\n", (unsigned)isRunning);
+             fHalService->get80211Controller()->ic_wcl_mac_reconfig = false;
+             changePowerStateToPriv(kPowerStateOff);
+@@ -1312,4 +1316,5 @@
+ IOReturn AirportItlwm::setWakeOnMagicPacket(bool active)
+ {
++    IOLog("Wow9560: wake request=%u\n", (unsigned)active);
+     magicPacketEnabled = active;
+     return kIOReturnSuccess;
+@@ -1371,9 +1376,85 @@
+ }
+
++#if defined(AIRPORT_WCL) && __IO80211_TARGET == __MAC_26_0
++#include "Wow9560.hpp"
++// Never advertise general-purpose WoW: Tahoe's pattern and TCP offload
++// interfaces aren't implemented. This experiment only tests magic packets.
++namespace {
++using namespace Wow9560;
++static_assert(IWX_STATION_ID==0 && IWX_MAX_TID_COUNT==8, "wrong station layout");
++static_assert(IWX_WOWLAN_TSC_RSC_PARAM==0xe2 && IWX_WOWLAN_CONFIGURATION==0xe1 &&
++              IWX_D3_CONFIG_CMD==0xd3, "wrong iwx command numbers");
++
++
++static bool wow9560Sleep(AirportItlwm *dev) {
++    auto hw=OSDynamicCast(ItlIwx, dev->fHalService);
++    auto pci=dev->pciNub;
++    if (!hw || !pci || !dev->pmPCICapPtr || !_fWorkloop || !_fWorkloop->inGate()) return false;
++    auto sc=&hw->com;
++    auto ic=&sc->sc_ic;
++    auto ni=ic->ic_bss;
++    Input in={};
++    in.target=pci->configRead32(0)==0x02f08086 && pci->configRead32(0x2c)==0x02a48086 &&
++        sc->sc_device_family==IWX_DEVICE_FAMILY_22000 && sc->sc_integrated &&
++        !strcmp(sc->sc_fwver,"68.01d30b0c.0");
++    in.unified=isset(sc->sc_enabled_capa,IWX_UCODE_TLV_CAPA_CNSLDTD_D3_D0_IMG);
++    in.rscVer=hw->iwx_lookup_cmd_ver(sc,IWX_LONG_GROUP,IWX_WOWLAN_TSC_RSC_PARAM);
++    in.wowVer=hw->iwx_lookup_cmd_ver(sc,IWX_LONG_GROUP,IWX_WOWLAN_CONFIGURATION);
++    in.d3Ver=hw->iwx_lookup_cmd_ver(sc,IWX_LONG_GROUP,IWX_D3_CONFIG_CMD);
++    const int active=IWX_FLAG_STA_ACTIVE|IWX_FLAG_MAC_ACTIVE|IWX_FLAG_BINDING_ACTIVE;
++    in.associated=ni && ic->ic_opmode==IEEE80211_M_STA && ic->ic_state==IEEE80211_S_RUN &&
++        (ic->ic_ac.ac_if.if_flags & (IFF_UP|IFF_RUNNING))==(IFF_UP|IFF_RUNNING) &&
++        (sc->sc_flags & active)==active && ni->ni_port_valid;
++    in.idle=!(sc->sc_flags & (IWX_FLAG_SCANNING|IWX_FLAG_BGSCAN|IWX_FLAG_RFKILL|
++        IWX_FLAG_HW_ERR|IWX_FLAG_SHUTDOWN|IWX_FLAG_TXFLUSH|IWX_FLAG_TE_ACTIVE)) &&
++        !sc->sc_nic_locks;
++    for (auto &ring:sc->txq) if (ring.queued) in.idle=false;
++    if (in.associated) {
++        in.mfp=ni->ni_flags & IEEE80211_NODE_MFP;
++        in.ht=ni->ni_flags & IEEE80211_NODE_HT;
++        unsigned groups=0;
++        for (unsigned k=0;k<4;k++) {
++            const auto &g=ic->ic_nw_keys[k];
++            if (!(g.k_flags & IEEE80211_KEY_GROUP) || !g.k_len) continue;
++            if (g.k_cipher!=IEEE80211_CIPHER_CCMP || g.k_len!=16 || g.k_id!=k) {
++                groups=99; break;
++            }
++            ++groups;
++            in.groupId=k;
++            for (unsigned i=0;i<8;i++) in.group[i]=g.k_rsc[i];
++        }
++        in.ccmp=groups==1 && ni->ni_pairwise_key.k_cipher==IEEE80211_CIPHER_CCMP &&
++                ni->ni_pairwise_key.k_len==16;
++        for (unsigned i=0;i<8;i++) {
++            in.nextSeq[i]=ni->ni_qos_txseqs[i];
++            in.pair[i]=ni->ni_pairwise_key.k_rsc[i];
++        }
++    }
++    Plan plan{};
++    Result result=plan.prepare(in);
++    unsigned long womp=0;
++    if (dev->getAggressiveness(kPMEthernetWakeOnLANSettings,&womp)!=kIOReturnSuccess) womp=0;
++    auto bit=[](bool v, unsigned n){return unsigned(v)<<n;};
++    unsigned flags=(unsigned)result | bit(in.associated,4) | bit(in.idle,5) | bit(in.ccmp,6) |
++        bit(dev->magicPacketSupported,7) | bit(dev->magicPacketEnabled,8) | bit((womp==1),9) |
++        bit(in.unified,10) | bit(in.target,11);
++    dev->setProperty("Wow9560LastSleep",flags,32);
++    IOLog("Wow9560: sleep check=%u flags=0x%x versions=%u/%u/%u\n",
++          (unsigned)result,flags,in.rscVer,in.wowVer,in.d3Ver);
++    return false;  // diagnostics always use the stock sleep path
++}
++}
++#endif
++
+ void AirportItlwm::setPowerStateOff()
+ {
+     XYLog("%s\n", __FUNCTION__);
+     pmPowerState = kPowerStateOff;
++#if defined(AIRPORT_WCL) && __IO80211_TARGET == __MAC_26_0
++    if (!wow9560Sleep(this))
++        disableAdapter(bsdInterface);
++#else
+     disableAdapter(bsdInterface);
++#endif
+     pmPolicyMaker->acknowledgeSetPowerState();
+ }
+@@ -1383,4 +1464,7 @@
+     XYLog("%s\n", __FUNCTION__);
+     pmPowerState = kPowerStateOn;
++#if defined(AIRPORT_WCL) && __IO80211_TARGET == __MAC_26_0
++    IOLog("Wow9560: power on\n");
++#endif
+     pmPolicyMaker->acknowledgeSetPowerState();
+ }
+diff --git a/AirportItlwm/Wow9560.hpp b/AirportItlwm/Wow9560.hpp
+new file mode 100644
+--- /dev/null
++++ b/AirportItlwm/Wow9560.hpp
+@@ -0,0 +1,67 @@
++// Experimental command builder. Intel iwlwifi firmware ABI, v6.12 fw/api/d3.h.
++// Wire values below are little endian. Tahoe on x86_64 only.
++#pragma once
++#if !defined(__x86_64__) || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
++#error "Only validated for little-endian x86_64"
++#endif
++namespace Wow9560 {
++struct __attribute__((packed)) CountersV5 {
++    uint64_t unicast[8], multicast[2][8];
++    uint32_t sta;
++    uint8_t map[4];
++};
++struct __attribute__((packed)) MagicV6 {
++    uint32_t filter;
++    uint16_t nonQos, qos[8];
++    uint8_t teardown, ht, tid, flags, sta, reserved;
++};
++struct __attribute__((packed)) SleepV4 {
++    uint32_t minimumUs, wakeFlags, timer;
++};
++static_assert(sizeof(CountersV5)==200 && sizeof(MagicV6)==28 && sizeof(SleepV4)==12,
++              "unexpected command layout");
++struct Input {
++    bool target, unified, associated, idle, ccmp, ht, mfp;
++    unsigned int rscVer, wowVer, d3Ver, groupId;
++    uint16_t nextSeq[8];
++    uint64_t pair[8], group[8];
++};
++enum Result { Ready, WrongTarget, WrongABI, NoAssociation, Busy, NoCounters, BadSequence };
++struct Plan {
++    CountersV5 counters;
++    MagicV6 magic;
++    SleepV4 sleep;
++    Result prepare(const Input &s) {
++        *this = {};
++        if (!s.target) return WrongTarget;
++        if (!s.unified || s.rscVer!=5 || s.wowVer!=6 || s.d3Ver!=4) return WrongABI;
++        if (!s.associated) return NoAssociation;
++        if (!s.idle) return Busy;
++        if (!s.ccmp || s.groupId>3) return NoCounters;
++        for (unsigned i=0;i<8;i++)
++            if ((s.pair[i]>>48) || (s.group[i]>>48)) return BadSequence;
++        for (unsigned i=0;i<4;i++) counters.map[i]=0xff;
++        counters.map[s.groupId]=0;
++        for (unsigned i=0;i<8;i++) {
++            counters.unicast[i]=s.pair[i];
++            counters.multicast[0][i]=s.group[i];
++            magic.qos[i]=uint16_t(((s.nextSeq[i]+4095u)&4095u)<<4);
++        }
++        magic.filter=1; // MAGIC_PACKET only, no generic packet or disconnect wake
++        magic.ht=s.ht;
++        magic.flags=0x0e | (s.mfp ? 1 : 0);
++        sleep.minimumUs=10000000;
++        return Ready;
++    }
++    // Sender must quiesce TX/RX beforehand and restart the adapter on ANY error.
++    // No firmware access after D3. A mock sender exercises every error edge.
++    template<class Sender> int execute(const Input &s, Sender &tx) {
++        if (prepare(s)!=Ready) return -1;
++        int e=tx.send(0xe2,&counters,sizeof(counters));
++        if (!e) e=tx.send(0xe1,&magic,sizeof(magic));
++        if (!e) e=tx.power();
++        if (!e) e=tx.send(0xd3,&sleep,sizeof(sleep));
++        return e;
++    }
++};
++}

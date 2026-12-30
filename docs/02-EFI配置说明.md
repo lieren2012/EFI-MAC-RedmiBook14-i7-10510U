@@ -8,8 +8,8 @@ EFI/
 └─ OC/
    ├─ OpenCore.efi            OpenCore 1.0.8 DEBUG (868,352 B)
    ├─ config.plist
-   ├─ ACPI/                   19 个 AML（18 启用 / 3 禁用）
-   ├─ Kexts/                  26 个 kext（含多版本 AirportItlwm）
+   ├─ ACPI/                   19 条配置（15 启用 / 4 禁用）
+   ├─ Kexts/                  驱动目录（含多版本 AirportItlwm）
    ├─ Drivers/                OpenRuntime / HfsPlus 等
    ├─ Resources/
    └─ Tools/
@@ -26,12 +26,14 @@ EFI/SysReport/                ← DEBUG 版生成的 ACPI 全表倾倒（诊断�
 | `SMCBatteryManager.kext` | 1.3.7 | 电池电量、充电状态 |
 | `SMCLightSensor.kext` | 1.3.7 | 环境光传感器 |
 | `WhateverGreen.kext` | 1.7.0 | 核显帧缓冲补丁、HDMI 音频、背光 |
-| `AppleALC.kext` | 1.9.8 | 声卡 layout 注入（**必须是完整版 3.7MB，不是 87KB 的残废版**） |
-| `SimpleHDA.kext` | 1.0.1 | **Tahoe 专用**：把 Apple 删掉的 AppleHDA 救回来 |
+| `AppleALC.kext` | 1.9.8 | 独立版本限 Darwin 24 及以前，Tahoe 使用 SimpleHDA 内置 ALC |
+| `SimpleHDA.kext` | 1.0.3 | Tahoe 原生音频后端 |
+| `IntelSSTDMIC.kext` | 1.0.9 | Comet Lake 双麦，布局 5 |
 | `AirportItlwm-Tahoe.kext` | 2.4.0 | Intel 无线网卡（同目录还有 6 个旧版本 kext，靠 `MinKernel/MaxKernel` 互斥，别删） |
 | `IntelBluetoothFirmware.kext` | 2.5.3 | Intel 蓝牙固件（**必须 Tahoe 重编版**，旧版在 26.x 上不加载） |
-| `IntelBTPatcher.kext` | 2.5.3 | 蓝牙补丁（同上，必须新版） |
-| `BlueToolFixup.kext` | 2.7.1 | 蓝牙协议栈修复 |
+| `IntelBTPatcher.kext` | 2.5.3 | 仅在 Darwin 16–24 范围启用 |
+| `BTLEAdvFixup.kext` | 0.9.15 | Tahoe 蓝牙广播修复，勿与 IntelBTPatcher 同时加载 |
+| `BlueToolFixup.kext` | 2.7.2 | 蓝牙协议栈修复 |
 | `IntelBluetoothInjector.kext` | 2.5.3 | 只在 ≤ Big Sur 生效（`MaxKernel 20.9.9`），留着无害 |
 | `HibernationFixup.kext` | 1.5.4 | 休眠修复 |
 | `RestrictEvents.kext` | 1.1.6 | 屏蔽内存/CPU 相关的系统提示 |
@@ -42,7 +44,7 @@ EFI/SysReport/                ← DEBUG 版生成的 ACPI 全表倾倒（诊断�
 | `VoodooGPIO` / `VoodooI2CServices` / `VoodooInput` | 内置插件 | GPIO 引脚控制 / 服务 / 指针事件 |
 | `VoodooPS2Controller.kext` + `VoodooPS2Keyboard` | 2.3.8 | 内建键盘 |
 
-**加载顺序很关键**：Lilu → VirtualSMC 系 → WhateverGreen → AppleALC → SimpleHDA → 无线/蓝牙 → I2C 系（Services → GPIO → VoodooI2C → HID → Input）。顺序错了会 panic 或设备不加载。
+Tahoe 音频按 Lilu → SimpleHDA → IntelSSTDMIC 加载。蓝牙按 IntelBluetoothFirmware → BlueToolFixup → BTLEAdvFixup 加载。根目录模板默认禁用三项需另行下载的驱动，运行构建脚本后在 build/EFI 中启用。
 
 ## ACPI 清单（`OC/ACPI/`）
 
@@ -61,10 +63,10 @@ EFI/SysReport/                ← DEBUG 版生成的 ACPI 全表倾倒（诊断�
 | `SSDT-GPRW.aml` | 启用 | 修复「一睡就醒」 |
 | `SSDT-PMC.aml` | 启用 | 原生 NVRAM |
 | `SSDT-MCHC.aml` | 启用 | 内存控制器节点 |
-| `SSDT-DDGPU.aml` | 启用 | 屏蔽独显（本机无独显，留着无害） |
+| `SSDT-DDGPU.aml` | 启用 | 屏蔽 MX250 独显 |
 | `SSDT-ALS0.aml` | 启用 | 环境光传感器节点 |
 | `SSDT-PS2K.aml` | 启用 | 键盘 PS2 节点 |
-| `SSDT-RMNE.aml` | 启用 | 给 NullEthernet 一个 MAC 地址 |
+| `SSDT-RMNE.aml` | 启用 | 为 NullEthernet 提供地址，构建时与本地 ROM 同步 |
 
 自建的两个 SSDT 源码在 `../acpi-src/`（`SSDT-TPDX.dsl`、`SSDT-USB.dsl`），改完用 `.tools/acpica-R2025_04_04/generate/unix/bin/iasl` 编译回 AML。
 
@@ -74,7 +76,7 @@ EFI/SysReport/                ← DEBUG 版生成的 ACPI 全表倾倒（诊断�
 
 | 键 | 值 | 说明 |
 |---|---|---|
-| `layout-id` | `21` | ALC256 唯一麦克风通路正确的 layout |
+| `layout-id` | `21` | ALC256 扬声器布局。Intel SST 双麦单独使用布局 5 |
 | `AFGLowPowerState` | `01000000` | 这里写 1 会被 AppleALC 的 layout 数据覆盖成 3，属正常 |
 | `No-idle-support` | `0` | 不阻止空闲 |
 | `hda-gfx` | `onboard-1` | 与核显 HDMI 音频配对 |
@@ -95,7 +97,7 @@ EFI/SysReport/                ← DEBUG 版生成的 ACPI 全表倾倒（诊断�
 ### boot-args（当前值）
 
 ```
-darkwake=0 ps2kbdonly=1 -v alcverbs=1 -ibtcompatbeta -shdahaloff -shdadbg -liludbgall -vi2c-force-polling msgbuf=1048576 voodooi2c-logging-level=2
+darkwake=0 ps2kbdonly=1 -v alcverbs=1 -shdahaloff -shdadbg -liludbgall -vi2c-force-polling msgbuf=1048576 voodooi2c-logging-level=2 -btleadv -sstdmiclayout=5
 ```
 
 | 参数 | 作用 | 重装后建议 |
@@ -103,19 +105,22 @@ darkwake=0 ps2kbdonly=1 -v alcverbs=1 -ibtcompatbeta -shdahaloff -shdadbg -lilud
 | `darkwake=0` | 简化暗唤醒 | 保留 |
 | `ps2kbdonly=1` | 只加载 PS2 键盘驱动 | 保留 |
 | `alcverbs=1` | 允许 AppleALC 下发自定义 codec 指令 | 保留 |
-| `-ibtcompatbeta` | 解除 IntelBTPatcher 的版本上限 | 保留（Tahoe 必需） |
+| `-btleadv` | 启用 BTLEAdvFixup | 保留 |
+| `-sstdmiclayout=5` | 双麦配置，与声卡布局 21 分开 | 保留 |
 | `-vi2c-force-polling` | 触摸板走轮询而非 GPIO 中断 | **保留**（中断在本机不稳） |
 | `msgbuf=1048576` | 放大内核日志缓冲 | 可选 |
 | `-v` | 啰嗦模式 | 排查完可去掉 |
-| `-shdahaloff` | 旁路 SimpleHDA 的 HAL 插件 | **建议去掉**，让 HAL 插件接管（官方推荐路径） |
+| `-shdahaloff` | 旁路 SimpleHDA HAL 插件 | 本机实测保留 |
 | `-shdadbg` / `-liludbgall` / `voodooi2c-logging-level=2` | 调试日志 | 排查完去掉 |
 
 ### Kernel → Quirks（对这台机器必要的）
 
-`AppleXcpmCfgLock`、`DisableIoMapper`（VT-d 关不掉时必需）、`DisableLinkeditJettison`（**SimpleHDA 1.0.1 的硬性要求**）、`DisableRtcChecksum`、`PanicNoKextDump`、`PowerTimeoutKernelPanic`、`SetApfsTrimTimeout = -1`、`ThirdPartyDrives`、`CustomSMBIOSGuid`
+`AppleXcpmCfgLock`、`DisableIoMapper`（VT-d 关不掉时必需）、`DisableLinkeditJettison`（**SimpleHDA 1.0.3 的硬性要求**）、`DisableRtcChecksum`、`PanicNoKextDump`、`PowerTimeoutKernelPanic`、`SetApfsTrimTimeout = -1`、`ThirdPartyDrives`、`CustomSMBIOSGuid`
 
 ### Misc
 
-- `PickerMode = External`、`Timeout = 5000`、`HideAuxiliary = True`
-- `SecureBootModel = Disabled`（不关的话 SimpleHDA 会导致无法启动）
+- `PickerMode = External`、`Timeout = 5`、`HideAuxiliary = True`
+- `SecureBootModel = Disabled`（本机值）
 - `Vault = Optional`
+- `PickerAttributes = 19`，保留 5 秒选择时间。
+- `Kernel → Patch → Disable RTC wake scheduling` 已启用。它与网卡远程唤醒是两项独立功能。

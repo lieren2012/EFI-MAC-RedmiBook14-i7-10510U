@@ -16,3 +16,18 @@ config-personal.plist
 tools/bin/
 *.wav
 *.caf
+
+# Local builds and hardware-specific recovery data
+/build/
+*.img
+*.BAK
+*.iso
+*.zip
+__pycache__/
+wifi/tahoe/
+wifi/diagnostic/
+wifi/obj/
+wifi/project.json
+wifi/*.o
+wifi/*.sym
+wifi/module.c

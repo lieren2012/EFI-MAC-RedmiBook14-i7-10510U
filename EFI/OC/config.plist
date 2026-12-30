@@ -683,13 +683,13 @@
 				<key>BundlePath</key>
 				<string>AppleALC.kext</string>
 				<key>Comment</key>
-				<string>V1.9.5 | Audio patches</string>
+				<string>1.9.8 | Through Darwin 24</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/AppleALC</string>
 				<key>MaxKernel</key>
-				<string>25.9.9</string>
+				<string>24.99.99</string>
 				<key>MinKernel</key>
 				<string>8.0.0</string>
 				<key>PlistPath</key>
@@ -701,7 +701,7 @@
 				<key>BundlePath</key>
 				<string>SimpleHDA.kext</string>
 				<key>Comment</key>
-				<string>1.0.1 | Restore AppleHDA on Tahoe</string>
+				<string>1.0.3 | Tahoe audio with embedded ALC</string>
 				<key>Enabled</key>
 				<false/>
 				<key>ExecutablePath</key>
@@ -717,9 +717,27 @@
 				<key>Arch</key>
 				<string>x86_64</string>
 				<key>BundlePath</key>
+				<string>IntelSSTDMIC.kext</string>
+				<key>Comment</key>
+				<string>1.0.9 | Comet Lake dual digital microphone</string>
+				<key>Enabled</key>
+				<false/>
+				<key>ExecutablePath</key>
+				<string>Contents/MacOS/IntelSSTDMIC</string>
+				<key>MaxKernel</key>
+				<string>25.99.99</string>
+				<key>MinKernel</key>
+				<string>25.0.0</string>
+				<key>PlistPath</key>
+				<string>Contents/Info.plist</string>
+			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>x86_64</string>
+				<key>BundlePath</key>
 				<string>AirportItlwm-Tahoe.kext</string>
 				<key>Comment</key>
-				<string>2.4.0-alpha | Tahoe build (Darwin 25)</string>
+				<string>2.4.0 | Tahoe Wi-Fi (sleep diagnostics)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -1095,9 +1113,27 @@
 				<key>Arch</key>
 				<string>x86_64</string>
 				<key>BundlePath</key>
+				<string>IntelBluetoothFirmware.kext</string>
+				<key>Comment</key>
+				<string>2.5.3 | Intel Bluetooth firmware</string>
+				<key>Enabled</key>
+				<true/>
+				<key>ExecutablePath</key>
+				<string>Contents/MacOS/IntelBluetoothFirmware</string>
+				<key>MaxKernel</key>
+				<string>25.9.9</string>
+				<key>MinKernel</key>
+				<string>16.0.0</string>
+				<key>PlistPath</key>
+				<string>Contents/Info.plist</string>
+			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>x86_64</string>
+				<key>BundlePath</key>
 				<string>BlueToolFixup.kext</string>
 				<key>Comment</key>
-				<string>V2.7.1 | Force BlueTool to skip firmware update on Monterey</string>
+				<string>2.7.2 | Bluetooth stack</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -1113,17 +1149,17 @@
 				<key>Arch</key>
 				<string>x86_64</string>
 				<key>BundlePath</key>
-				<string>IntelBTPatcher.kext</string>
+				<string>BTLEAdvFixup.kext</string>
 				<key>Comment</key>
-				<string>V2.5.0 | A Lilu base patcher that fix Intel Bluetooth</string>
+				<string>Tahoe Bluetooth 0.9.15</string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
-				<string>Contents/MacOS/IntelBTPatcher</string>
+				<string>Contents/MacOS/BTLEAdvFixup</string>
 				<key>MaxKernel</key>
-				<string>25.9.9</string>
+				<string>25.99.99</string>
 				<key>MinKernel</key>
-				<string>16.0.0</string>
+				<string>25.0.0</string>
 				<key>PlistPath</key>
 				<string>Contents/Info.plist</string>
 			</dict>
@@ -1131,15 +1167,15 @@
 				<key>Arch</key>
 				<string>x86_64</string>
 				<key>BundlePath</key>
-				<string>IntelBluetoothFirmware.kext</string>
+				<string>IntelBTPatcher.kext</string>
 				<key>Comment</key>
-				<string>V2.5.0 | Intel bluetooth driver</string>
+				<string>2.5.3 | Through Darwin 24</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
-				<string>Contents/MacOS/IntelBluetoothFirmware</string>
+				<string>Contents/MacOS/IntelBTPatcher</string>
 				<key>MaxKernel</key>
-				<string>25.9.9</string>
+				<string>24.99.99</string>
 				<key>MinKernel</key>
 				<string>16.0.0</string>
 				<key>PlistPath</key>
@@ -1216,7 +1252,7 @@
 				<key>Count</key>
 				<integer>1</integer>
 				<key>Enabled</key>
-				<false/>
+				<true/>
 				<key>Find</key>
 				<data>
 				</data>
@@ -1324,7 +1360,7 @@
 			<key>LauncherPath</key>
 			<string>Default</string>
 			<key>PickerAttributes</key>
-			<integer>17</integer>
+			<integer>19</integer>
 			<key>PickerAudioAssist</key>
 			<false/>
 			<key>PickerMode</key>
@@ -1338,7 +1374,7 @@
 			<key>TakeoffDelay</key>
 			<integer>0</integer>
 			<key>Timeout</key>
-			<integer>5000</integer>
+			<integer>5</integer>
 		</dict>
 		<key>Debug</key>
 		<dict>
@@ -1469,7 +1505,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>darkwake=0 ps2kbdonly=1 -v alcverbs=1 -ibtcompatbeta -shdahaloff -shdadbg -liludbgall -vi2c-force-polling msgbuf=1048576 voodooi2c-logging-level=2</string>
+				<string>darkwake=0 ps2kbdonly=1 -v alcverbs=1 -shdahaloff -shdadbg -liludbgall -vi2c-force-polling msgbuf=1048576 voodooi2c-logging-level=2 -btleadv -sstdmiclayout=5</string>
 				<key>csr-active-config</key>
 				<data>
 				AAAAAA==
@@ -1622,6 +1658,8 @@
 				<false/>
 				<key>Path</key>
 				<string>OpenRuntime.efi</string>
+				<key>HideVerbose</key>
+				<false/>
 			</dict>
 			<dict>
 				<key>Arguments</key>
@@ -1634,6 +1672,8 @@
 				<false/>
 				<key>Path</key>
 				<string>HfsPlus.efi</string>
+				<key>HideVerbose</key>
+				<false/>
 			</dict>
 			<dict>
 				<key>Arguments</key>
@@ -1646,6 +1686,8 @@
 				<false/>
 				<key>Path</key>
 				<string>OpenCanopy.efi</string>
+				<key>HideVerbose</key>
+				<false/>
 			</dict>
 			<dict>
 				<key>Arguments</key>
@@ -1658,6 +1700,8 @@
 				<false/>
 				<key>Path</key>
 				<string>AudioDxe.efi</string>
+				<key>HideVerbose</key>
+				<false/>
 			</dict>
 			<dict>
 				<key>Arguments</key>
@@ -1670,6 +1714,8 @@
 				<false/>
 				<key>Path</key>
 				<string>ExFatDxe.efi</string>
+				<key>HideVerbose</key>
+				<false/>
 			</dict>
 			<dict>
 				<key>Arguments</key>
@@ -1682,6 +1728,8 @@
 				<false/>
 				<key>Path</key>
 				<string>ResetNvramEntry.efi</string>
+				<key>HideVerbose</key>
+				<false/>
 			</dict>
 			<dict>
 				<key>Arguments</key>
@@ -1694,6 +1742,8 @@
 				<false/>
 				<key>Path</key>
 				<string>ToggleSipEntry.efi</string>
+				<key>HideVerbose</key>
+				<false/>
 			</dict>
 		</array>
 		<key>Input</key>
